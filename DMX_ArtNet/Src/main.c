@@ -11,7 +11,6 @@
 #include "lwip/netif.h"
 #include "lwip/timeouts.h"
 #include "ncm_device.h"
-#include "oled/oled.h"
 #include "profiling.h"
 #include "systimer.h"
 #include "usart.h"
@@ -68,8 +67,6 @@ int main(void) {
     igmp_start(&ncm_if);
     mdns_resp_add_netif(&ncm_if, "artnet", 3600);
 
-    OLED_Init();
-
     unsigned int last_inputTick = 0;
     unsigned int last_forcedInputTick = 0;
     unsigned int resetTimer = 0;
@@ -92,7 +89,6 @@ int main(void) {
         sys_check_timeouts();
         ArtNet_TimeoutTick();
         httpc_timeout();
-        OLED_Tick();
 
         // Reset button
         if (GPIOA->IDR & (1 << 5)) {
@@ -141,13 +137,13 @@ static void ReadPortConfig() {
  * @retval None
  */
 static void Clock_Init(void) {
-    RCC->CR |= RCC_CR_HSEON | RCC_CR_HSION;
+    RCC->CR |= RCC_CR_HSION;
 
-    // Configure PLL (R=143.75, Q=47.92)
+    // Configure PLL (R=144, Q=48)
     RCC->CR &= ~RCC_CR_PLLON;
     while (RCC->CR & RCC_CR_PLLRDY) {
     }
-    RCC->PLLCFGR |= RCC_PLLCFGR_PLLSRC_HSE | RCC_PLLCFGR_PLLM_0 | (23 << RCC_PLLCFGR_PLLN_Pos) | RCC_PLLCFGR_PLLQ_1;
+    RCC->PLLCFGR |= RCC_PLLCFGR_PLLSRC_HSI | (18 << RCC_PLLCFGR_PLLN_Pos) | RCC_PLLCFGR_PLLQ_1;
     RCC->PLLCFGR |= RCC_PLLCFGR_PLLREN | RCC_PLLCFGR_PLLQEN;
     RCC->CR |= RCC_CR_PLLON;
 
@@ -160,13 +156,12 @@ static void Clock_Init(void) {
     FLASH->ACR = latency;
     while ((FLASH->ACR & FLASH_ACR_LATENCY_Msk) != 4) {
     }
-    RCC->CFGR &= ~RCC_CFGR_HPRE_3;
+    RCC->CFGR &= ~RCC_CFGR_HPRE_3; // change back AHB prescaler from 2 to 1
 
-    // Select & Enable IO Clocks (PLL > USB, ADC; PLLC (71.875) > UART & I²C)
+    // Select & Enable IO Clocks (PLL > USB, ADC; PLLC (144) > UART & I²C)
     RCC->CCIPR = RCC_CCIPR_CLK48SEL_1 | RCC_CCIPR_ADC12SEL_1;
     RCC->AHB2ENR |= RCC_AHB2ENR_ADC12EN | RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN;
     RCC->APB1ENR1 |= RCC_APB1ENR1_USBEN | RCC_APB1ENR1_UART4EN | RCC_APB1ENR1_USART3EN | RCC_APB1ENR1_USART2EN | RCC_APB1ENR1_TIM2EN;
-    RCC->APB1ENR2 |= RCC_APB1ENR2_I2C4EN;
     RCC->APB2ENR |= RCC_APB2ENR_USART1EN;
 
     // Enable DMAMUX & DMA1 Clock

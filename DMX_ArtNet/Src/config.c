@@ -7,7 +7,6 @@
 #include "lwip/dhcp.h"
 #include "lwip/ip_addr.h"
 #include "lwip/netif.h"
-#include "oled/oled.h"
 #include "usart.h"
 
 static struct netif *netif;
@@ -92,8 +91,6 @@ void Config_ApplyNetwork() {
     }
 
     mdns_resp_netif_settings_changed(netif);
-
-    OLED_ForceRefresh();
 }
 
 void Config_ApplyArtNet() {

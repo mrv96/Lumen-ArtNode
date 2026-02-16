@@ -1,12 +1,11 @@
 #include "flash_ee.h"
 
 /*
-Category3 Device (512KB, dual bank)
+Category2 Device (128KB, no dual bank)
 Virt-Addr | Value
 */
-// #define PAGE_SIZE 2048
-#define PAGE_SIZE 4096
-#define PAGE_NUM 126
+#define PAGE_SIZE 2048
+#define PAGE_NUM 62
 #define FLASH_OFFSET 0x08000000
 
 static volatile unsigned int *FlashConfigPage = (volatile unsigned int *)(FLASH_OFFSET + (PAGE_NUM * PAGE_SIZE));
