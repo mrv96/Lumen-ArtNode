@@ -2,7 +2,7 @@
 
 #define MIN(X, Y) (((X) < (Y)) ? (X) : (Y))
 
-static unsigned char buffers[6][2048] = {};
+static unsigned char buffers[6][1024] = {};
 
 static NCM_BufferInfo txDef[3] = {
     {.buffer = buffers[0],
@@ -31,18 +31,18 @@ static NCM_RX_BufferInfo activeRxBuffer = {
 
 static USB_NTB_INPUT_SIZE ntbInputSize = {
     .NtbInMaxDatagrams = 0,
-    .NtbInMaxSize = 2048,
+    .NtbInMaxSize = 1024,
 };
 
 static const USB_NTB_PARAMS ntb_params = {
     .Length = 0x1C,
     .NtbFormatsSupported = 0b01,
-    .NtbInMaxSize = 2048,
+    .NtbInMaxSize = 1024,
     .NdpInDivisor = 1,
     .NdpInPayloadRemainder = 0,
     .NdpInAlignment = 4,
 
-    .NtbOutMaxSize = 2048,
+    .NtbOutMaxSize = 1024,
     .NdpOutDivisior = 1,
     .NdpOutPayloadRemainder = 0,
     .NdpOutAlignment = 4,
@@ -94,7 +94,7 @@ void NCM_HandlePacket(unsigned char ep, short length) {
         }
 
         rx->status = NCM_BUF_UNUSED;
-        short received = 2048 - rx->offset;
+        short received = 1024 - rx->offset;
         USB_Fetch(ep, rx->buffer + rx->offset, &received);
 
         NCM_NTB_HEADER_16 *header = (NCM_NTB_HEADER_16 *)(rx->buffer + rx->offset);
@@ -354,7 +354,7 @@ void NCM_Reset(char interface, char alternateId) {
             // Reset Network
             nextTransmission = 0;
             ntbInputSize.NtbInMaxDatagrams = 0;
-            ntbInputSize.NtbInMaxSize = 2048;
+            ntbInputSize.NtbInMaxSize = 1024;
         }
     }
 }

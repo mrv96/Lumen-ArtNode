@@ -1,8 +1,8 @@
 #ifndef __PLATFORM_H
 #define __PLATFORM_H
 
-#ifndef STM32G484xx
-#define STM32G484xx
+#ifndef STM32G431xx
+#define STM32G431xx
 #endif
 
 #include "lwip/pbuf.h"
