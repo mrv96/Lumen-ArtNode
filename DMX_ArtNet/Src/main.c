@@ -137,13 +137,13 @@ static void ReadPortConfig() {
  * @retval None
  */
 static void Clock_Init(void) {
-    RCC->CR |= RCC_CR_HSEON | RCC_CR_HSION;
+    RCC->CR |= RCC_CR_HSION;
 
-    // Configure PLL (R=143.75, Q=47.92)
+    // Configure PLL (R=144, Q=48)
     RCC->CR &= ~RCC_CR_PLLON;
     while (RCC->CR & RCC_CR_PLLRDY) {
     }
-    RCC->PLLCFGR |= RCC_PLLCFGR_PLLSRC_HSE | RCC_PLLCFGR_PLLM_0 | (23 << RCC_PLLCFGR_PLLN_Pos) | RCC_PLLCFGR_PLLQ_1;
+    RCC->PLLCFGR |= RCC_PLLCFGR_PLLSRC_HSI | (18 << RCC_PLLCFGR_PLLN_Pos) | RCC_PLLCFGR_PLLQ_1;
     RCC->PLLCFGR |= RCC_PLLCFGR_PLLREN | RCC_PLLCFGR_PLLQEN;
     RCC->CR |= RCC_CR_PLLON;
 
@@ -158,7 +158,7 @@ static void Clock_Init(void) {
     }
     RCC->CFGR &= ~RCC_CFGR_HPRE_3;
 
-    // Select & Enable IO Clocks (PLL > USB; PLLC (71.875) > UART & I²C)
+    // Select & Enable IO Clocks (PLL > USB; PLLC (72) > UART & I²C)
     RCC->CCIPR = RCC_CCIPR_CLK48SEL_1;
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN;
     RCC->APB1ENR1 |= RCC_APB1ENR1_USBEN | RCC_APB1ENR1_USART2EN;

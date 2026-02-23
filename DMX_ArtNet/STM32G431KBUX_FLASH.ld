@@ -7,7 +7,6 @@
 **
 ** @brief       : Linker script for STM32G431KBUx Device from STM32G4 series
 **                      128KBytes FLASH
-**                      10KBytes CCMSRAM
 **                      32KBytes RAM
 **
 **                Set heap size, stack size and stack location according
@@ -23,7 +22,7 @@
 ******************************************************************************
 ** @attention
 **
-** Copyright (c) 2025 STMicroelectronics.
+** Copyright (c) 2026 STMicroelectronics.
 ** All rights reserved.
 **
 ** This software is licensed under terms that can be found in the LICENSE file
@@ -45,14 +44,15 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 /* Memories definition */
 MEMORY
 {
-  CCMSRAM    (xrw)    : ORIGIN = 0x10000000,   LENGTH = 10K
   RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 32K
   FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 128K
+  USBRAM  (rw)    : ORIGIN = 0x40006000, LENGTH = 1K
 }
 
 /* Sections */
 SECTIONS
 {
+
   /* The startup code into "FLASH" Rom type memory */
   .isr_vector :
   {
@@ -150,25 +150,6 @@ SECTIONS
 
   } >RAM AT> FLASH
 
-  _siccmsram = LOADADDR(.ccmsram);
-
-  /* CCM-SRAM section
-  *
-  * IMPORTANT NOTE!
-  * If initialized variables will be placed in this section,
-  * the startup code needs to be modified to copy the init-values.
-  */
-  .ccmsram :
-  {
-    . = ALIGN(4);
-    _sccmsram = .;       /* create a global symbol at ccmsram start */
-    *(.ccmsram)
-    *(.ccmsram*)
-
-    . = ALIGN(4);
-    _eccmsram = .;       /* create a global symbol at ccmsram end */
-  } >CCMSRAM AT> FLASH
-
   /* Uninitialized data section into "RAM" Ram type memory */
   . = ALIGN(4);
   .bss :
@@ -195,6 +176,12 @@ SECTIONS
     . = . + _Min_Stack_Size;
     . = ALIGN(8);
   } >RAM
+
+  .usbbuffer (NOLOAD) :
+  {
+      *(.usbbuf)
+      *(.usbbuf*)
+  } > USBRAM
 
   /* Remove information from the compiler libraries */
   /DISCARD/ :
