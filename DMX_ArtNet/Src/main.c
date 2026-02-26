@@ -18,9 +18,8 @@
 
 static void Clock_Init(void);
 static void GPIO_Init(void);
-static void ReadPortConfig(void);
 
-static unsigned char portConfig[] = {0, 0, 0, 0};
+static unsigned char portConfig[] = {ARTNET_INPUT, 0, 0, 0};
 static struct netif ncm_if;
 
 /**
@@ -56,8 +55,6 @@ int main(void) {
     netif_set_default(&ncm_if);
     netif_set_up(&ncm_if);
 
-    ReadPortConfig();
-
     DhcpServer_Init();
     Config_Init(&ncm_if, portConfig);
     USART_Init(Config_GetActive());
@@ -69,7 +66,6 @@ int main(void) {
 
     unsigned int last_inputTick = 0;
     unsigned int last_forcedInputTick = 0;
-    unsigned int resetTimer = 0;
 
     while (1) {
         ncm_netif_poll(&ncm_if);
@@ -90,46 +86,8 @@ int main(void) {
         ArtNet_TimeoutTick();
         httpc_timeout();
 
-        // Reset button
-        if (GPIOA->IDR & (1 << 5)) {
-            if (resetTimer != 0) {
-                if (sys_now() - resetTimer > 5000) {
-                    Config_Reset();
-                    resetTimer = 0;
-                }
-            } else {
-                resetTimer = sys_now();
-            }
-        } else {
-            resetTimer = 0;
-        }
-
         USART_Tick();
     }
-}
-
-/**
- * @brief Get the configuration for each port based on the dip switches
- * @details
- * GND = Output
- * 3.3V = Input
- */
-static void ReadPortConfig() {
-    // Enable inputs on PortA0..3 with pull down
-    GPIOA->MODER &= ~(GPIO_MODER_MODE0_Msk | GPIO_MODER_MODE1_Msk | GPIO_MODER_MODE2_Msk | GPIO_MODER_MODE3_Msk);
-    GPIOA->PUPDR |= GPIO_PUPDR_PUPD0_1 | GPIO_PUPDR_PUPD1_1 | GPIO_PUPDR_PUPD2_1 | GPIO_PUPDR_PUPD3_1;
-
-    // detect configuration, port mapping is reverse to ports
-    for (int i = 0; i < 4; i++) {
-        if ((GPIOA->IDR & (1 << (3 - i))) != 0) {
-            portConfig[i] = ARTNET_INPUT;
-        } else {
-            portConfig[i] = ARTNET_OUTPUT;
-        }
-    }
-
-    // Disable Ports
-    GPIOA->MODER |= (GPIO_MODER_MODE0_Msk | GPIO_MODER_MODE1_Msk | GPIO_MODER_MODE2_Msk | GPIO_MODER_MODE3_Msk);
 }
 
 /**
@@ -143,8 +101,8 @@ static void Clock_Init(void) {
     RCC->CR &= ~RCC_CR_PLLON;
     while (RCC->CR & RCC_CR_PLLRDY) {
     }
-    RCC->PLLCFGR |= RCC_PLLCFGR_PLLSRC_HSI | (18 << RCC_PLLCFGR_PLLN_Pos) | RCC_PLLCFGR_PLLQ_1;
-    RCC->PLLCFGR |= RCC_PLLCFGR_PLLREN | RCC_PLLCFGR_PLLQEN;
+    RCC->PLLCFGR |= RCC_PLLCFGR_PLLSRC_HSI | (18 << RCC_PLLCFGR_PLLN_Pos);
+    RCC->PLLCFGR |= RCC_PLLCFGR_PLLREN;
     RCC->CR |= RCC_CR_PLLON;
 
     // Select PLL as main clock, AHB/2, Wait and then transition into boost mode
@@ -158,17 +116,15 @@ static void Clock_Init(void) {
     }
     RCC->CFGR &= ~RCC_CFGR_HPRE_3; // change back AHB prescaler from 2 to 1
 
-    // Select & Enable IO Clocks (HSI48 > USB; PLLQ > ADC; PLLC (144) > UART & I²C)
+    // Select & Enable IO Clocks (HSI48 > USB; PLLC (144) > UART)
     RCC->CRRCR |= RCC_CRRCR_HSI48ON;
     while (!(RCC->CRRCR & RCC_CRRCR_HSI48RDY)) {
     }
-    RCC->CCIPR = RCC_CCIPR_ADC12SEL_1;
-    RCC->AHB2ENR |= RCC_AHB2ENR_ADC12EN | RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN;
-    RCC->APB1ENR1 |= RCC_APB1ENR1_USBEN | RCC_APB1ENR1_UART4EN | RCC_APB1ENR1_USART3EN | RCC_APB1ENR1_USART2EN | RCC_APB1ENR1_TIM2EN | RCC_APB1ENR1_CRSEN;
-    RCC->APB2ENR |= RCC_APB2ENR_USART1EN;
+    RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN;
+    RCC->APB1ENR1 |= RCC_APB1ENR1_USBEN | RCC_APB1ENR1_USART2EN | RCC_APB1ENR1_CRSEN;
 
     // Enable DMAMUX & DMA1 Clock
-    RCC->AHB1ENR |= RCC_AHB1ENR_DMAMUX1EN | RCC_AHB1ENR_DMA1EN | RCC_AHB1ENR_DMA2EN;
+    RCC->AHB1ENR |= RCC_AHB1ENR_DMAMUX1EN | RCC_AHB1ENR_DMA1EN;
 
     // Configure RTC-Clock for Backup registers, if necessary
     RCC->APB1ENR1 |= RCC_APB1ENR1_PWREN;
@@ -194,40 +150,22 @@ static void Clock_Init(void) {
  */
 static void GPIO_Init(void) {
     /*  PA
-        5 > Config Reset
+        1 > DMX Direction Output
         11 & 12 > USB
         13 & 14 > SWDIO & SWCLK
-        15 > DMX 1 Direction Output
      */
-    GPIOA->MODER &= ~(GPIO_MODER_MODE15 | GPIO_MODER_MODE5);
-    GPIOA->MODER |= GPIO_MODER_MODE15_0;
-    GPIOA->PUPDR &= ~(GPIO_PUPDR_PUPD15);
-    GPIOA->PUPDR |= GPIO_PUPDR_PUPD5_1;
+    GPIOA->MODER &= ~(GPIO_MODER_MODE1);
+    GPIOA->MODER |= GPIO_MODER_MODE1_0;
+    GPIOA->PUPDR &= ~(GPIO_PUPDR_PUPD1);
 
     /* PB
-      1, 2, 13, 14 > OLED Navigation
-      15 > OLED Sense
-      3 & 4 > DMX 4 TX,RX
-      5,6,7 > DMX 3 DE,TX,RX
-      8 > BOOT0
-      10,11,12 > DMX 2 TX,RX,DE
+        3 & 4 > DMX TX,RX
+        8 > BOOT0
      */
-    GPIOB->AFR[0] = (7 << GPIO_AFRL_AFSEL3_Pos) | (7 << GPIO_AFRL_AFSEL4_Pos) | (7 << GPIO_AFRL_AFSEL6_Pos) | (7 << GPIO_AFRL_AFSEL7_Pos);
-    GPIOB->AFR[1] = (7 << GPIO_AFRH_AFSEL10_Pos) | (7 << GPIO_AFRH_AFSEL11_Pos);
-    GPIOB->MODER &= ~(GPIO_MODER_MODE1 | GPIO_MODER_MODE2 | GPIO_MODER_MODE3 | GPIO_MODER_MODE4 | GPIO_MODER_MODE5 | GPIO_MODER_MODE6 | GPIO_MODER_MODE7 | GPIO_MODER_MODE8 | GPIO_MODER_MODE10 | GPIO_MODER_MODE11 | GPIO_MODER_MODE12 | GPIO_MODER_MODE13 | GPIO_MODER_MODE14 | GPIO_MODER_MODE15);
-    GPIOB->MODER |= GPIO_MODER_MODE3_1 | GPIO_MODER_MODE4_1 | GPIO_MODER_MODE5_0 | GPIO_MODER_MODE6_1 | GPIO_MODER_MODE7_1 | GPIO_MODER_MODE10_1 | GPIO_MODER_MODE11_1 | GPIO_MODER_MODE12_0;
-    GPIOB->PUPDR |= GPIO_PUPDR_PUPD1_1 | GPIO_PUPDR_PUPD2_1 | GPIO_PUPDR_PUPD4_0 | GPIO_PUPDR_PUPD7_0 | GPIO_PUPDR_PUPD11_0 | GPIO_PUPDR_PUPD13_1 | GPIO_PUPDR_PUPD14_1 | GPIO_PUPDR_PUPD15_1;
-
-    /* PC
-      6, 7 > I²C SCL, SDA OLED
-      10,11 > DMX 1 TX,RX
-      12  > DMX 4 DE
-     */
-    GPIOC->AFR[0] = (8 << GPIO_AFRL_AFSEL6_Pos) | (8 << GPIO_AFRL_AFSEL7_Pos);
-    GPIOC->AFR[1] = (5 << GPIO_AFRH_AFSEL10_Pos) | (5 << GPIO_AFRH_AFSEL11_Pos);
-    GPIOC->MODER &= ~(GPIO_MODER_MODE6 | GPIO_MODER_MODER7 | GPIO_MODER_MODE10 | GPIO_MODER_MODE11 | GPIO_MODER_MODE12);
-    GPIOC->MODER |= GPIO_MODER_MODER6_1 | GPIO_MODER_MODER7_1 | GPIO_MODER_MODE10_1 | GPIO_MODER_MODE11_1 | GPIO_MODER_MODE12_0;
-    GPIOC->PUPDR |= GPIO_PUPDR_PUPD11_0;
+    GPIOB->AFR[0] = (7 << GPIO_AFRL_AFSEL3_Pos) | (7 << GPIO_AFRL_AFSEL4_Pos);
+    GPIOB->MODER &= ~(GPIO_MODER_MODE3 | GPIO_MODER_MODE4 | GPIO_MODER_MODE8);
+    GPIOB->MODER |= GPIO_MODER_MODE3_1 | GPIO_MODER_MODE4_1;
+    GPIOB->PUPDR |= GPIO_PUPDR_PUPD4_0;
 }
 
 void NMI_Handler() {

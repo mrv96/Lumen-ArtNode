@@ -79,9 +79,6 @@ void USART_Transmit(USART_PortConfig *port, const unsigned char *buffer, unsigne
 void USART_ChangeDirection(unsigned char i, unsigned char artnet_direction);
 void USART_UpdateInputEnabled(unsigned char i);
 
-void USART1_IRQHandler();
 void USART2_IRQHandler();
-void USART3_IRQHandler();
-void UART4_IRQHandler();
 
 #endif

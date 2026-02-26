@@ -1,12 +1,12 @@
 #include "dmx.h"
 
-static unsigned char dmx_buffer[4][513] = {{0}, {0}, {0}, {0}};
+static unsigned char dmx_buffer[1][513] = {{0}};
 static USART_PortConfig *ports;
 
 void DMX_Init(USART_PortConfig *port, CONFIG *config) {
     ports = port;
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 1; i++) {
         port[i].DmxData.Buffer = dmx_buffer[i];
 
         if (config->ArtNet[i].PortFlags & PORT_FLAG_SINGLE) {
@@ -28,7 +28,7 @@ char DMX_Tick(USART_PortConfig *port) {
 }
 
 void DMX_SetSingleMode(unsigned char i, unsigned char enabled) {
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 1) {
         if (enabled) {
             ports[i].DmxData.Flags |= DMX_Single;
         } else {
@@ -38,7 +38,7 @@ void DMX_SetSingleMode(unsigned char i, unsigned char enabled) {
 }
 
 void DMX_SetInDisabled(unsigned char i, unsigned char disabled) {
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 1) {
         if (disabled) {
             ports[i].DmxData.Flags |= DMX_InDisabled;
         } else {
@@ -58,25 +58,25 @@ char DMX_IsInputEnabled(DMX_PortMetadata *port) {
 }
 
 unsigned char *DMX_GetBuffer(unsigned char i) {
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 1) {
         return &dmx_buffer[i][1];
     }
 }
 
 void DMX_SetBuffer(unsigned char i, const unsigned char *data, unsigned short len) {
-    if (i >= 0 && i < 4 && len <= 512) {
+    if (i >= 0 && i < 1 && len <= 512) {
         memcpy(&dmx_buffer[i][1], data, len);
     }
 }
 
 void DMX_ClearBuffer(unsigned char i) {
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 1) {
         memclr(dmx_buffer[i], 513);
     }
 }
 
 char DMX_IsInputNew(unsigned char i) {
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 1) {
         if (ports[i].DmxData.Flags & DMX_NewInput) {
             ports[i].DmxData.Flags &= ~DMX_NewInput;
             return 1;

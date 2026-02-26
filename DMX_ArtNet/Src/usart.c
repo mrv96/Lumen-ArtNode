@@ -1,69 +1,24 @@
 #include "usart.h"
 #include "dmx.h"
 
-#define USART_BRR (287 << 1)
-#define USART_BRRBREAK (800 << 1)
+#define USART_BRR (575) // 287.5 * 2 (IMHO 288)
+#define USART_BRRBREAK (1603) // 801.5 * 2 (IMHO 818)
 
 USART_PortConfig usart_config[] = {
-    {.Usart = USART1,
-     .Irq = USART1_IRQn,
-     .DRPort = GPIOB,
-     .DRPin = 5,
-     .RxPort = GPIOB,
-     .RxPin = 7,
-
-     .DmaMux = DMAMUX1_Channel0,
-     .DmaMux_RX = 24,
-     .DmaMux_TX = 25,
-     .Dma = DMA1_Channel1,
-     .DmaIFCR_Offset = DMA_IFCR_CGIF3_Pos,
-
-     .PortID = 0},
-
     {.Usart = USART2,
      .Irq = USART2_IRQn,
-     .DRPort = GPIOC,
-     .DRPin = 12,
+     .DRPort = GPIOA,
+     .DRPin = 1,
      .RxPort = GPIOB,
      .RxPin = 4,
 
-     .DmaMux = DMAMUX1_Channel1,
+     .DmaMux = DMAMUX1_Channel0,
      .DmaMux_RX = 26,
      .DmaMux_TX = 27,
-     .Dma = DMA1_Channel2,
-     .DmaIFCR_Offset = DMA_IFCR_CGIF2_Pos,
+     .Dma = DMA1_Channel1,
+     .DmaIFCR_Offset = DMA_IFCR_CGIF1_Pos,
 
-     .PortID = 1},
-
-    {.Usart = UART4,
-     .Irq = UART4_IRQn,
-     .DRPort = GPIOA,
-     .DRPin = 15,
-     .RxPort = GPIOC,
-     .RxPin = 11,
-
-     .DmaMux = DMAMUX1_Channel2,
-     .DmaMux_RX = 30,
-     .DmaMux_TX = 31,
-     .Dma = DMA1_Channel3,
-     .DmaIFCR_Offset = DMA_IFCR_CGIF3_Pos,
-
-     .PortID = 2},
-
-    {.Usart = USART3,
-     .Irq = USART3_IRQn,
-     .DRPort = GPIOB,
-     .DRPin = 12,
-     .RxPort = GPIOB,
-     .RxPin = 11,
-
-     .DmaMux = DMAMUX1_Channel3,
-     .DmaMux_RX = 28,
-     .DmaMux_TX = 29,
-     .Dma = DMA1_Channel4,
-     .DmaIFCR_Offset = DMA_IFCR_CGIF4_Pos,
-
-     .PortID = 3}};
+     .PortID = 0}};
 
 static void USART_HandleIRQ(USART_PortConfig *port);
 static void USART_DisableDma(USART_PortConfig *port);
@@ -75,7 +30,7 @@ static void USART_RxDma(USART_PortConfig *port, unsigned char *buffer, unsigned 
 static void USART_SendBreak(USART_PortConfig *port);
 
 void USART_Init(CONFIG *config) {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 1; i++) {
         NVIC_SetPriority(usart_config[i].Irq, 1);
         NVIC_EnableIRQ(usart_config[i].Irq);
 
@@ -88,7 +43,7 @@ void USART_Init(CONFIG *config) {
 }
 
 void USART_Tick() {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 1; i++) {
         if ((usart_config[i].Status & USART_RxTx_Active) == 0) {
             DMX_Tick(&usart_config[i]);
         }
@@ -96,7 +51,7 @@ void USART_Tick() {
 }
 
 void USART_ChangeDirection(unsigned char i, unsigned char artnet_direction) {
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 1) {
         if ((artnet_direction == ARTNET_OUTPUT && (usart_config[i].Status & USART_DIR_IOMsk) != USART_DIR_Output) ||
             (artnet_direction == ARTNET_INPUT && (usart_config[i].Status & USART_DIR_IOMsk) != USART_DIR_Input)) {
 
@@ -115,7 +70,7 @@ void USART_ChangeDirection(unsigned char i, unsigned char artnet_direction) {
 }
 
 void USART_UpdateInputEnabled(unsigned char i) {
-    if (i >= 0 && i < 4) {
+    if (i >= 0 && i < 1) {
         if ((usart_config[i].Status & USART_DIR_IOMsk) == USART_DIR_Input) {
             if (DMX_IsInputEnabled(&usart_config[i].DmxData)) {
                 USART_SetRx(&usart_config[i]);
@@ -305,34 +260,10 @@ static void USART_SendBreak(USART_PortConfig *port) {
     port->Usart->CR1 |= USART_CR1_TCIE;
 }
 
-void USART1_IRQHandler() {
-    USART_HandleIRQ(&usart_config[0]);
-}
-
 void USART2_IRQHandler() {
-    USART_HandleIRQ(&usart_config[1]);
-}
-
-void USART3_IRQHandler() {
-    USART_HandleIRQ(&usart_config[3]);
-}
-
-void UART4_IRQHandler() {
-    USART_HandleIRQ(&usart_config[2]);
+    USART_HandleIRQ(&usart_config[0]);
 }
 
 void DMA1_Channel1_IRQHandler() {
     USART_HandleIRQ(&usart_config[0]);
-}
-
-void DMA1_Channel2_IRQHandler() {
-    USART_HandleIRQ(&usart_config[1]);
-}
-
-void DMA1_Channel3_IRQHandler() {
-    USART_HandleIRQ(&usart_config[2]);
-}
-
-void DMA1_Channel4_IRQHanlder() {
-    USART_HandleIRQ(&usart_config[3]);
 }
