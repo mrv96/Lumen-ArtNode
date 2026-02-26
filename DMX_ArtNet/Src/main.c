@@ -183,6 +183,8 @@ static void Clock_Init(void) {
     }
 
     SystemCoreClockUpdate();
+
+    CRS->CR |= CRS_CR_AUTOTRIMEN;
 }
 
 /**
